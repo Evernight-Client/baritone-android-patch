@@ -39,6 +39,9 @@ foreach ($version in $Versions.Split(',')) {
         if ($LASTEXITCODE -ne 0) { throw "git clone failed for $tag" }
     }
     Copy-Item $Probe (Join-Path $src 'src/bap_probe.cpp') -Force
+    $alias = Join-Path $Root "native/alias/$version.cpp"
+    $aliasDst = Join-Path $src 'src/bap_alias.cpp'
+    if (Test-Path $alias) { Copy-Item $alias $aliasDst -Force } elseif (Test-Path $aliasDst) { Remove-Item $aliasDst -Force }
 
     $cmakeLists = Get-Content (Join-Path $src 'CMakeLists.txt') -Raw
     if ($cmakeLists -match 'add_subdirectory\(zlib-ng\)') {

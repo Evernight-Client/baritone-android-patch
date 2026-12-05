@@ -31,6 +31,10 @@ for version in $VERSIONS; do
     git clone --quiet --depth 1 --branch "$tag" https://github.com/babbaj/nether-pathfinder "$src"
   fi
   cp "$PROBE" "$src/src/bap_probe.cpp"
+  rm -f "$src/src/bap_alias.cpp"
+  if [ -f "$ROOT/native/alias/$version.cpp" ]; then
+    cp "$ROOT/native/alias/$version.cpp" "$src/src/bap_alias.cpp"
+  fi
 
   if grep -q "add_subdirectory(zlib-ng)" "$src/CMakeLists.txt"; then
     zlib_commit="$(git -C "$src" ls-tree HEAD zlib-ng | awk '{print $3}')"

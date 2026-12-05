@@ -8,7 +8,7 @@
 
 - **一个 jar 通吃**：不引用任何 Minecraft / Fabric API 类，因此不挑 Minecraft 版本，也不挑 Fabric Loader 版本（≥ 0.14）。
 - **自动识别 Baritone 版本**：通过反射比对 nether-pathfinder 类的原生方法签名，自动选择 1.0 / 1.1 / 1.2 / 1.3.0 / 1.4.1 / 1.5 / 1.6 对应的原生库。
-- **同时兼容新旧类名**：`dev.babbaj.pathfinder.NetherPathfinder`（沿用多年）和 `baritone.process.elytra.pathfinder.NetherPathfinder`（新构建改名后的名字）都有 hook；后者如果是纯 Java 实现则自动跳过。
+- **同时兼容新旧类名**：`dev.babbaj.pathfinder.NetherPathfinder`（沿用多年）和 `baritone.process.elytra.pathfinder.NetherPathfinder`（新构建改名后的名字）都有 hook；`.so` 里也同时导出了这两套 JNI 符号（新名字通过转发实现）。纯 Java 实现则自动跳过。
 - **兼容 Meteor**：Meteor Client 内置的 Baritone 使用同一个类名，同样生效。
 - **零配置**：装上就有用，不需要改启动参数；桌面端完全无副作用（自动走原版逻辑）。
 - **可诊断**：日志写入 `logs/baritone-android-patch.log`，同时打印到启动器日志。
@@ -25,7 +25,7 @@
 | 更早的第三方构建 | — | 1.0 – 1.5 | ✅（按签名自动匹配） |
 | Meteor Client 各版本内置 Baritone | 对应 MC | 同上 | ✅ |
 | v1.18.0 – v1.20.0（26.x 正式版） | 26.1 – 26.3 | 1.6（实测内置） | ✅ |
-| 26.x 分支最新代码 | 26.x | 纯 Java，类名改为 `baritone.process.elytra.pathfinder.NetherPathfinder` | ⚪ 无需补丁，自动跳过 |
+| 26.x 分支最新代码 | 26.x | 类名改为 `baritone.process.elytra.pathfinder.NetherPathfinder`（当前为纯 Java） | ✅ 纯 Java 自动跳过；若是 native，已导出新类名的 JNI 符号 |
 
 ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebook）。
 上游 `nether-pathfinder` 有 `static_assert(sizeof(jlong) == sizeof(void*))`，**32 位 ARM（armeabi-v7a）无法支持**。
@@ -33,7 +33,7 @@ ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebo
 ## 安装
 
 1. 安装 Fabric Loader + Fabric API（Baritone 本身的要求）。
-2. 把 `baritone-android-patch-1.0.0.jar` 和 Baritone 一起放进 `mods/`。
+2. 把 `baritone-android-patch-1.1.0.jar` 和 Baritone 一起放进 `mods/`。
 3. 启动游戏。首次进入世界后检查 `logs/baritone-android-patch.log`：
 
 ```
