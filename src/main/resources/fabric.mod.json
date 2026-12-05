@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "baritone_android_patch",
+  "version": "${version}",
+  "name": "Baritone Android Patch",
+  "description": "Android (FCL / PojavLauncher) native support for Baritone's nether-pathfinder. Works with old and new Baritone, including the Meteor Client build.",
+  "authors": [
+    "Evernight"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Evernight-Client/baritone-android-patch",
+    "sources": "https://github.com/Evernight-Client/baritone-android-patch",
+    "issues": "https://github.com/Evernight-Client/baritone-android-patch/issues"
+  },
+  "license": "LGPL-3.0",
+  "environment": "*",
+  "mixins": [
+    "baritone-android-patch.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.0"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://github.com/Evernight-Client"
+      }
+    }
+  }
+}
+

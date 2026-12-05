@@ -1,0 +1,66 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.evernight'
+version = '1.0.0'
+
+base {
+    archivesName = 'baritone-android-patch'
+}
+
+repositories {
+    maven {
+        name = 'fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+    mavenCentral()
+}
+
+dependencies {
+    // Annotations only: the mod never references Minecraft or Fabric Loader
+    // classes, which is what keeps one jar valid for every Minecraft version.
+    compileOnly 'net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'Baritone Android Patch',
+            'Implementation-Version': project.version
+        )
+    }
+}
+
+// Cross-compiles the Android nether-pathfinder libraries and copies them into
+// src/main/resources.  Requires ANDROID_NDK_HOME (see README).  Not part of
+// `build`: the libraries are committed/published by CI so a plain checkout can
+// be rebuilt without a 1 GB NDK.
+tasks.register('natives', Exec) {
+    group = 'build'
+    description = 'Cross-compile nether-pathfinder for Android (needs ANDROID_NDK_HOME)'
+    workingDir rootDir
+    if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        commandLine 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                '-File', file('scripts/build-natives.ps1').absolutePath
+    } else {
+        commandLine 'bash', file('scripts/build-natives.sh').absolutePath
+    }
+}

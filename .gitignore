@@ -1,0 +1,17 @@
+# Java / Gradle
+.gradle/
+build/
+out/
+*.class
+*.log
+
+# Local toolchains and vendored sources used only while building natives
+native/toolchain/
+vendor/
+tmp/
+scripts/*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
