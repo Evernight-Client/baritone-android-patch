@@ -2,7 +2,7 @@
 
 给 **Baritone 内置的 nether-pathfinder** 打补丁，让 Android 上的 Java 版 Minecraft（FCL、PojavLauncher、PojavLauncher-based 启动器）也能使用 Baritone 的**鞘翅飞行 / 下界飞行**。
 
-> Baritone 把自己的 `nether-pathfinder` 原生库直接内置在 jar 里（Jar-in-Jar，例如最新版是 `META-INF/jars/nether-pathfinder-1.6.jar`），库内只提供 **glibc**（Linux）、macOS、Windows 的二进制。Android 用的是 **Bionic** libc，`System.load()` 必然失败，于是 Baritone 关闭整个 elytra（鞘翅）路径查找——表现就是“飞行功能用不了”。这个 mod 会在运行时替换成用 Android NDK 交叉编译的同版本原生库。
+> 新版 Baritone 不再把 `nether-pathfinder` 当成外部依赖模组，而是**把它的代码和原生库一起打进 Baritone 自己的 jar 里**（实测 v1.17.0 / v1.20.0 的 `META-INF/jars/nether-pathfinder-1.6.jar`，类名仍是 `dev.babbaj.pathfinder.NetherPathfinder`，未重命名）。库内只提供 **glibc**（Linux）、macOS、Windows 的二进制。Android 用的是 **Bionic** libc，`System.load()` 必然失败，于是 Baritone 关闭整个 elytra（鞘翅）路径查找——表现就是“飞行功能用不了”。这个 mod 会在运行时替换成用 Android NDK 交叉编译的同版本原生库。
 
 ## 功能
 
