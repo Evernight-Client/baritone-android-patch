@@ -2,7 +2,7 @@
 
 给 **Baritone 内置的 nether-pathfinder** 打补丁，让 Android 上的 Java 版 Minecraft（FCL、PojavLauncher、PojavLauncher-based 启动器）也能使用 Baritone 的**鞘翅飞行 / 下界飞行**。
 
-> Baritone 的 jar 里打包了一份 `nether-pathfinder` 原生库（`natives.zip.xz`），但它只提供 **glibc**（Linux）、macOS、Windows 的二进制。Android 用的是 **Bionic** libc，`System.load()` 必然失败，于是 Baritone 关闭整个 elytra（鞘翅）路径查找——表现就是“飞行功能用不了”。这个 mod 会在运行时替换成用 Android NDK 交叉编译的同版本原生库。
+> Baritone 把自己的 `nether-pathfinder` 原生库直接内置在 jar 里（Jar-in-Jar，例如最新版是 `META-INF/jars/nether-pathfinder-1.6.jar`），库内只提供 **glibc**（Linux）、macOS、Windows 的二进制。Android 用的是 **Bionic** libc，`System.load()` 必然失败，于是 Baritone 关闭整个 elytra（鞘翅）路径查找——表现就是“飞行功能用不了”。这个 mod 会在运行时替换成用 Android NDK 交叉编译的同版本原生库。
 
 ## 功能
 
@@ -23,7 +23,7 @@
 | v1.9.6 – v1.10.8 | 1.19.4 – 1.20.6 | 1.6 | ✅ |
 | 更早的第三方构建 | — | 1.0 – 1.5 | ✅（按签名自动匹配） |
 | Meteor Client 各版本内置 Baritone | 对应 MC | 同上 | ✅ |
-| Baritone 26.x / 已改写为纯 Java 的 nightly | 26.x | 无原生库 | ⚪ 无事可做（mod 自动跳过） |
+| v1.18.0+（26.x） | 26.x | 推测仍是 1.6 | ⚠️ 待验证（mod 会自动匹配） |
 
 ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebook）。
 上游 `nether-pathfinder` 有 `static_assert(sizeof(jlong) == sizeof(void*))`，**32 位 ARM（armeabi-v7a）无法支持**。
@@ -71,7 +71,7 @@ ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebo
 ./gradlew build          # 产出 build/libs/baritone-android-patch-<version>.jar
 ```
 
-原生库已随仓库提供。要重新交叉编译（需要 Android NDK r26+、CMake ≥ 3.16、Ninja）：
+原生库已随仓库提供（`src/main/resources/assets/baritone_android_patch/natives/`）。要重新交叉编译（需要 Android NDK r26+、CMake ≥ 3.16、Ninja）：
 
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk-r27c
