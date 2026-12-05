@@ -35,7 +35,7 @@ ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebo
 3. 启动游戏。首次进入世界后检查 `logs/baritone-android-patch.log`：
 
 ```
-[Thu Dec 05 ...] android=true os=Linux arch=aarch64 java=21.0.x -> loaded nether-pathfinder 1.6 for arm64-v8a
+[Thu Dec 05 ...] detection=ANDROID_ROOT/ANDROID_DATA environment os=Linux arch=aarch64 java=21.0.x -> loaded nether-pathfinder 1.6 for arm64-v8a
 ```
 
 看到 `loaded` 就说明原生库已加载并通过 JNI 自检。之后用 `#elytra` / Baritone 的飞行功能即可。
@@ -48,9 +48,19 @@ ABI：**arm64-v8a**（绝大多数手机）与 **x86_64**（模拟器 / Chromebo
 | --- | --- |
 | `no bundled native for nether-pathfinder X / arm64-v8a` | 你的 Baritone 用了未收录的 nether-pathfinder 版本，请带日志提 issue |
 | `unsupported Android ABI: arm` | 32 位设备/32 位 JRE，上游不支持 |
-| `not Android` | 没检测到 Android 环境；可加启动参数 `-Dbaritoneandroidpatch.android=true` 强制启用（调试用） |
+| `not Android` | 没检测到 Android 环境，直接使用当前系统自带的库（桌面端正常现象）；调试可加 `-Dbaritoneandroidpatch.android=true` 强制启用 |
 | `falling back to Baritone's own loader` | 本 mod 已放弃接管，Baritone 行为与未安装时一致 |
 
+### Android 环境是怎么判断的
+
+按顺序判断，命中即停：
+
+1. 系统属性 `-Dbaritoneandroidpatch.android=true/false`（手动强制，调试用）；
+2. `ANDROID_ROOT` 与 `ANDROID_DATA` 环境变量同时存在（Android 应用进程必带，桌面 Linux 没有）；
+3. `/system/build.prop` 存在；
+4. `os.name` 是 Linux，并且 `java.home` 位于 `/data/`、`/data/user/`、`/data/data/`、`/storage/emulated/` 之下（FCL / Pojav 的 JRE 装在这里）。
+
+**只要都不满足，就判定为“不是 Android”，直接 `return false`**，于是 Mixin 不取消原方法，Baritone 继续用它自带的加载器去装载当前平台（glibc / macOS / Windows）对应的二进制——和没装这个 mod 完全一样。只有确认是 Android，才会换成随 mod 打包的 Bionic 版本。
 ## 工作原理
 
 1. Mixin 注入 `dev.babbaj.pathfinder.NetherPathfinder.tryLoadLibrary()` 的头部（`@Pseudo`，Baritone 不存在时静默跳过）。

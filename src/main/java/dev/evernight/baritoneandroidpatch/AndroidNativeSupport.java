@@ -44,6 +44,7 @@ public final class AndroidNativeSupport {
     private static boolean attempted;
     private static boolean success;
     private static String status = "not attempted";
+    private static String detection = "unknown";
 
     private AndroidNativeSupport() {
     }
@@ -88,10 +89,16 @@ public final class AndroidNativeSupport {
     }
 
     private static boolean install() throws Exception {
-        if (!isAndroid()) {
+        final String android = detectAndroid();
+        detection = android == null ? "none" : android;
+        if (android == null) {
+            // Deliberately a no-op: keep Baritone's stock loader, which picks the
+            // glibc / macOS / Windows binary for this machine.
             status = "not Android";
             return false;
         }
+        log("Android environment detected via " + android);
+
         final String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         final String abi = androidAbi(arch);
         if (abi == null) {
@@ -207,27 +214,35 @@ public final class AndroidNativeSupport {
         return fallback;
     }
 
-    private static boolean isAndroid() {
+    /**
+     * @return why this looks like Android, or {@code null} when it does not.
+     *         The reason is logged so a device report immediately shows which
+     *         signal matched.
+     */
+    private static String detectAndroid() {
         final String forced = System.getProperty("baritoneandroidpatch.android");
         if (forced != null && !forced.isEmpty()) {
-            return Boolean.parseBoolean(forced);
+            return Boolean.parseBoolean(forced) ? "system property override" : null;
         }
         // Android always exports these to app processes; desktop Linux does not.
         if (System.getenv("ANDROID_ROOT") != null && System.getenv("ANDROID_DATA") != null) {
-            return true;
+            return "ANDROID_ROOT/ANDROID_DATA environment";
         }
         if (new File("/system/build.prop").exists()) {
-            return true;
+            return "/system/build.prop";
         }
         final String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (!os.contains("linux")) {
-            return false;
+            return null;
         }
         final String home = System.getProperty("java.home", "");
-        return home.startsWith("/data/")
+        if (home.startsWith("/data/")
                 || home.contains("/data/user/")
                 || home.contains("/data/data/")
-                || home.contains("/storage/emulated/");
+                || home.contains("/storage/emulated/")) {
+            return "java.home=" + home;
+        }
+        return null;
     }
 
     private static String androidAbi(String arch) {
@@ -334,7 +349,7 @@ public final class AndroidNativeSupport {
                 return;
             }
             final File file = new File(dir, "baritone-android-patch.log");
-            final String line = "[" + new java.util.Date() + "] android=" + isAndroid()
+            final String line = "[" + new java.util.Date() + "] detection=" + detection
                     + " os=" + System.getProperty("os.name") + " arch=" + System.getProperty("os.arch")
                     + " java=" + System.getProperty("java.version")
                     + " -> " + status + System.lineSeparator();
