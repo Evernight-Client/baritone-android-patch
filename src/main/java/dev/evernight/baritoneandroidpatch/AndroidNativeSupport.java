@@ -33,7 +33,6 @@ public final class AndroidNativeSupport {
     public static final String MOD_ID = "baritone_android_patch";
 
     private static final String TAG = "[baritone-android-patch]";
-    private static final String NPF_CLASS = "dev.babbaj.pathfinder.NetherPathfinder";
     private static final String RES_ROOT = "assets/baritone_android_patch/natives/";
     private static final String SO_NAME = "libnether_pathfinder.so";
 
@@ -44,27 +43,31 @@ public final class AndroidNativeSupport {
     private static boolean attempted;
     private static boolean success;
     private static String status = "not attempted";
-    private static String detection = "unknown";
 
     private AndroidNativeSupport() {
     }
 
     /**
      * Called from the mixin at the head of
-     * {@code dev.babbaj.pathfinder.NetherPathfinder.tryLoadLibrary()}.
+     * {@code <nether pathfinder class>.tryLoadLibrary()}.
      *
+     * @param npfClassName the class the mixin was applied to.  Baritone used
+     *                     {@code dev.babbaj.pathfinder.NetherPathfinder} for
+     *                     years and later moved the pathfinder to
+     *                     {@code baritone.process.elytra.pathfinder.NetherPathfinder};
+     *                     both are supported.
      * @return {@code true} when a working Android native library was loaded, in
      *         which case the original loader (and its xz decompression) must be
      *         skipped.  {@code false} means "behave exactly like upstream".
      */
-    public static boolean tryInstall() {
+    public static boolean tryInstall(String npfClassName) {
         synchronized (LOCK) {
             if (attempted) {
                 return success;
             }
             attempted = true;
             try {
-                success = install();
+                success = install(npfClassName);
                 status = success ? "loaded" : status;
             } catch (Throwable t) {
                 status = "failed: " + t;
@@ -88,33 +91,36 @@ public final class AndroidNativeSupport {
         }
     }
 
-    private static boolean install() throws Exception {
-        final String android = detectAndroid();
-        detection = android == null ? "none" : android;
-        if (android == null) {
-            // Deliberately a no-op: keep Baritone's stock loader, which picks the
-            // glibc / macOS / Windows binary for this machine.
-            status = "not Android";
-            return false;
-        }
-        log("Android environment detected via " + android);
-
-        final String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        final String abi = androidAbi(arch);
+    private static boolean install(String npfClassName) throws Exception {
+        // Same platform switch nether-pathfinder itself uses: os.name + os.arch.
+        // Android reports "Linux" + "aarch64", and Linux is the only OS whose
+        // stock build (glibc) is incompatible with the phone's Bionic libc, so
+        // Linux/64-bit is the only case we take over.  Everything else returns
+        // false and keeps Baritone's own loader for that platform.
+        final String abi = linuxAbi();
         if (abi == null) {
-            status = "unsupported Android ABI: " + arch + " (nether-pathfinder needs 64-bit)";
+            status = "not Linux/64-bit, using Baritone's bundled " + System.getProperty("os.name");
+            return false;
+        }
+        log("platform " + System.getProperty("os.name") + "/" + System.getProperty("os.arch")
+                + " -> Android " + abi + " build");
+
+        final Class<?> npf = loadNpfClass(npfClassName);
+        if (npf == null) {
+            status = "class " + npfClassName + " not found";
             return false;
         }
 
-        final Class<?> npf = loadNpfClass();
-        if (npf == null) {
-            status = "Baritone / nether-pathfinder not installed";
+        if (!hasNativeMethods(npf)) {
+            // Newer Baritone builds ship a pure-Java rewrite of nether-pathfinder
+            // under baritone.process.elytra.pathfinder.  Nothing to load there.
+            status = npfClassName + " is pure Java, nothing to do";
             return false;
         }
 
         final String api = detectApiVersion(npf);
         if (api == null) {
-            status = "unrecognised nether-pathfinder API (class " + NPF_CLASS + " found, no known fingerprint)";
+            status = "unrecognised nether-pathfinder API (" + npfClassName + ", no known fingerprint)";
             return false;
         }
 
@@ -137,16 +143,25 @@ public final class AndroidNativeSupport {
                     + Integer.toHexString(PROBE_MAGIC) + ")";
             return false;
         }
-        status = "loaded nether-pathfinder " + api + " for " + abi;
+        status = "loaded nether-pathfinder " + api + " for " + abi + " (" + npfClassName + ")";
         return true;
     }
 
-    private static Class<?> loadNpfClass() {
+    private static Class<?> loadNpfClass(String className) {
         try {
-            return Class.forName(NPF_CLASS, false, AndroidNativeSupport.class.getClassLoader());
+            return Class.forName(className, false, AndroidNativeSupport.class.getClassLoader());
         } catch (ClassNotFoundException e) {
             return null;
         }
+    }
+
+    private static boolean hasNativeMethods(Class<?> type) {
+        for (Method method : type.getDeclaredMethods()) {
+            if (java.lang.reflect.Modifier.isNative(method.getModifiers())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -215,37 +230,19 @@ public final class AndroidNativeSupport {
     }
 
     /**
-     * @return why this looks like Android, or {@code null} when it does not.
-     *         The reason is logged so a device report immediately shows which
-     *         signal matched.
+     * Mirrors nether-pathfinder's own platform switch ({@code os.name} +
+     * {@code os.arch}): Android reports "Linux", so Linux is the platform whose
+     * stock (glibc) build cannot work and the only one we take over.
+     *
+     * @return {@code arm64-v8a} or {@code x86_64}, or {@code null} for every
+     *         other platform (Windows / macOS / 32-bit)
      */
-    private static String detectAndroid() {
-        final String forced = System.getProperty("baritoneandroidpatch.android");
-        if (forced != null && !forced.isEmpty()) {
-            return Boolean.parseBoolean(forced) ? "system property override" : null;
-        }
-        // Android always exports these to app processes; desktop Linux does not.
-        if (System.getenv("ANDROID_ROOT") != null && System.getenv("ANDROID_DATA") != null) {
-            return "ANDROID_ROOT/ANDROID_DATA environment";
-        }
-        if (new File("/system/build.prop").exists()) {
-            return "/system/build.prop";
-        }
+    private static String linuxAbi() {
         final String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (!os.contains("linux")) {
             return null;
         }
-        final String home = System.getProperty("java.home", "");
-        if (home.startsWith("/data/")
-                || home.contains("/data/user/")
-                || home.contains("/data/data/")
-                || home.contains("/storage/emulated/")) {
-            return "java.home=" + home;
-        }
-        return null;
-    }
-
-    private static String androidAbi(String arch) {
+        final String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         if (arch.contains("aarch64") || arch.contains("arm64")) {
             return "arm64-v8a";
         }
@@ -349,9 +346,8 @@ public final class AndroidNativeSupport {
                 return;
             }
             final File file = new File(dir, "baritone-android-patch.log");
-            final String line = "[" + new java.util.Date() + "] detection=" + detection
-                    + " os=" + System.getProperty("os.name") + " arch=" + System.getProperty("os.arch")
-                    + " java=" + System.getProperty("java.version")
+            final String line = "[" + new java.util.Date() + "] platform=" + System.getProperty("os.name")
+                    + "/" + System.getProperty("os.arch") + " java=" + System.getProperty("java.version")
                     + " -> " + status + System.lineSeparator();
             try (OutputStream out = new FileOutputStream(file, true)) {
                 out.write(line.getBytes(StandardCharsets.UTF_8));

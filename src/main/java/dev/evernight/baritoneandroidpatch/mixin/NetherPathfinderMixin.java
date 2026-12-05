@@ -26,7 +26,7 @@ public class NetherPathfinderMixin {
 
     @Inject(method = "tryLoadLibrary", at = @At("HEAD"), cancellable = true, require = 0)
     private static void baritoneandroidpatch$installAndroidNative(CallbackInfo ci) {
-        if (AndroidNativeSupport.tryInstall()) {
+        if (AndroidNativeSupport.tryInstall("dev.babbaj.pathfinder.NetherPathfinder")) {
             // The native library is loaded and verified; skip the upstream
             // extraction of the incompatible glibc/macOS/Windows binaries.
             ci.cancel();
